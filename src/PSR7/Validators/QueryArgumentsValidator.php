@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace League\OpenAPIValidation\PSR7\Validators;
 
-use League\OpenAPIValidation\PSR7\Exception\NoPath;
+use cebe\openapi\spec\Parameter;
+use cebe\openapi\spec\Type;
 use League\OpenAPIValidation\PSR7\Exception\Validation\InvalidParameter;
 use League\OpenAPIValidation\PSR7\Exception\Validation\InvalidQueryArgs;
 use League\OpenAPIValidation\PSR7\Exception\Validation\RequiredParameterMissing;
@@ -15,9 +16,14 @@ use Psr\Http\Message\MessageInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
-use function array_filter;
 use function explode;
+use function ini_get;
+use function parse_str;
+use function preg_quote;
+use function preg_split;
 use function urldecode;
+
+use const PREG_SPLIT_NO_EMPTY;
 
 /**
  * @see https://swagger.io/docs/specification/describing-parameters/
@@ -41,23 +47,12 @@ final class QueryArgumentsValidator implements MessageValidator
             return;
         }
 
-        $validationStrategy   = $this->detectValidationStrategy($message);
-        $parsedQueryArguments = $this->parseQueryArguments($message);
-        $this->validateQueryArguments($addr, $parsedQueryArguments, $validationStrategy);
-    }
-
-    /**
-     * @param mixed[] $parsedQueryArguments [limit=>10]
-     *
-     * @throws InvalidQueryArgs
-     * @throws NoPath
-     */
-    private function validateQueryArguments(OperationAddress $addr, array $parsedQueryArguments, int $validationStrategy): void
-    {
-        $validator = new ArrayValidator($this->finder->findQuerySpecs($addr));
+        $specs     = $this->finder->findQuerySpecs($addr);
+        $arguments = $this->parseQueryArguments($message, $specs);
+        $validator = new ArrayValidator($specs);
 
         try {
-            $validator->validateArray($parsedQueryArguments, $validationStrategy);
+            $validator->validateArray($arguments, $this->detectValidationStrategy($message));
         } catch (RequiredParameterMissing $e) {
             throw InvalidQueryArgs::becauseOfMissingRequiredArgument($e->name(), $addr, $e);
         } catch (InvalidParameter $e) {
@@ -66,44 +61,52 @@ final class QueryArgumentsValidator implements MessageValidator
     }
 
     /**
+     * @param Parameter[] $specs
+     *
      * @return mixed[] like [offset => 10]
      */
-    private function parseQueryArguments(RequestInterface $message): array
+    private function parseQueryArguments(RequestInterface $message, array $specs): array
     {
         if ($message instanceof ServerRequestInterface) {
             return $message->getQueryParams();
         }
 
-        return $this->parseQueryString($message->getUri()->getQuery());
-    }
+        $query = $message->getUri()->getQuery();
+        parse_str($query, $arguments);
 
-    /**
-     * @see https://www.php.net/manual/en/function.parse-str.php#76792
-     *
-     * @return array
-     */
-    private function parseQueryString(string $queryString): array
-    {
-        $queryParameterPairs    = explode('&', urldecode($queryString));
-        $filteredParameterPairs = array_filter(
-            $queryParameterPairs,
-            static function ($item) {
-                return $item !== '';
-            }
-        );
-
-        $arr = [];
-        foreach ($filteredParameterPairs as $i) {
-            [$key, $value] = explode('=', $i);
-
-            if (! isset($arr[$key])) {
-                $arr[$key] = $value;
+        // parse_str keeps only the last plain name and treats brackets as nested keys.
+        $exploded = [];
+        foreach ($specs as $name => $spec) {
+            if (($spec->schema->type ?? null) !== Type::ARRAY || $spec->style === 'deepObject' || ! $spec->explode) {
                 continue;
             }
 
-            $arr[$key] = [$arr[$key], $value];
+            $exploded[$name] = true;
+            unset($arguments[$name]);
         }
 
-        return $arr;
+        if (! $exploded) {
+            return $arguments;
+        }
+
+        // Count all input pairs, including unrelated names, just as parse_str does.
+        $limit      = (int) ini_get('max_input_vars');
+        $separators = preg_quote((string) ini_get('arg_separator.input'), '/');
+        $pairs      = preg_split('/[' . $separators . ']+/', $query, $limit + 1, PREG_SPLIT_NO_EMPTY);
+        foreach ($pairs as $index => $pair) {
+            if ($index >= $limit) {
+                break;
+            }
+
+            $parts = explode('=', $pair, 2);
+            $name  = urldecode($parts[0]);
+            if (! isset($exploded[$name])) {
+                continue;
+            }
+
+            $arguments[$name][] = urldecode($parts[1] ?? '');
+        }
+
+        return $arguments;
     }
 }
