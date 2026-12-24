@@ -73,7 +73,7 @@ paths:
   /users:
     get:
       parameters:
-        - {in: query, name: id, required: true, $parameter}
+        - {in: query, name: id, required: true, {$parameter}}
       responses:
         '200': {description: A list of users}
 YAML;

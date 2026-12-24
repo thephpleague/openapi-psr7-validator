@@ -16,6 +16,7 @@ use Psr\Http\Message\MessageInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
+use function array_key_exists;
 use function explode;
 use function ini_get;
 use function parse_str;
@@ -85,7 +86,7 @@ final class QueryArgumentsValidator implements MessageValidator
             unset($arguments[$name]);
         }
 
-        if (! $exploded) {
+        if ($exploded === []) {
             return $arguments;
         }
 
@@ -100,7 +101,7 @@ final class QueryArgumentsValidator implements MessageValidator
 
             $parts = explode('=', $pair, 2);
             $name  = urldecode($parts[0]);
-            if (! isset($exploded[$name])) {
+            if (! array_key_exists($name, $exploded)) {
                 continue;
             }
 
