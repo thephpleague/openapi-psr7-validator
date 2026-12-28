@@ -135,11 +135,11 @@ final class SerializedParameter
     private function castToSchemaType($value, ?string $type)
     {
         if ($type === CebeType::BOOLEAN && is_scalar($value)) {
-            if (preg_match('#^(true|false)$#i', (string) $value)) {
+            if (preg_match('#^(true|false)$#iD', (string) $value)) {
                 return is_string($value) ? strtolower($value) === 'true' : (bool) $value;
             }
 
-            if (preg_match('#^(0|1)$#i', (string) $value)) {
+            if (preg_match('#^(0|1)$#iD', (string) $value)) {
                 return (string) $value === '1';
             }
         }
@@ -153,7 +153,7 @@ final class SerializedParameter
 
         if (
             ($type === CebeType::INTEGER)
-            && is_scalar($value) && ! is_float($value) && preg_match('#^[-+]?\d+$#', (string) $value)
+            && is_scalar($value) && ! is_float($value) && preg_match('#^[-+]?\d+$#D', (string) $value)
         ) {
             return (int) $value;
         }
