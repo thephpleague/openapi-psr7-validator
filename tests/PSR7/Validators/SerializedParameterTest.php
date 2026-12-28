@@ -35,4 +35,35 @@ class SerializedParameterTest extends TestCase
 
         $subject->deserialize(['green', 'red']);
     }
+
+    /**
+     * @param mixed $expected
+     *
+     * @dataProvider scalarDataProvider
+     */
+    public function testDeserializeCastsOnlyExactScalarValues(string $type, string $value, $expected): void
+    {
+        $subject = new SerializedParameter(new Schema(['type' => $type]));
+
+        $this->assertSame($expected, $subject->deserialize($value));
+    }
+
+    /**
+     * @return mixed[][]
+     */
+    public function scalarDataProvider(): array
+    {
+        return [
+            ['boolean', 'true', true],
+            ['boolean', 'FALSE', false],
+            ['boolean', '1', true],
+            ['boolean', '0', false],
+            ['boolean', "true\n", "true\n"],
+            ['boolean', "false\n", "false\n"],
+            ['boolean', "1\n", "1\n"],
+            ['boolean', "0\n", "0\n"],
+            ['integer', '-5', -5],
+            ['integer', "5\n", "5\n"],
+        ];
+    }
 }

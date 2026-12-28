@@ -43,6 +43,50 @@ SPEC;
         $this->addToAssertionCount(1);
     }
 
+    /**
+     * @return string[][]
+     */
+    public function trailingNewlineDataProvider(): array
+    {
+        return [
+            ['^[a-z]+$', "abc\n"],
+            ['^#\d+$', "#123\n"],
+            ['foo$', "foo\n"],
+        ];
+    }
+
+    /**
+     * @dataProvider trailingNewlineDataProvider
+     */
+    public function testItRejectsTrailingNewlineAfterEndAnchor(string $pattern, string $data): void
+    {
+        $spec = <<<SPEC
+schema:
+  type: string
+  pattern: '$pattern'
+SPEC;
+
+        $schema = $this->loadRawSchema($spec);
+
+        $this->expectException(KeywordMismatch::class);
+
+        (new SchemaValidator())->validate($data, $schema);
+    }
+
+    public function testItAllowsTrailingNewlineWhenPatternAllowsIt(): void
+    {
+        $spec = <<<'SPEC'
+schema:
+  type: string
+  pattern: '^[a-z]+\n$'
+SPEC;
+
+        $schema = $this->loadRawSchema($spec);
+
+        (new SchemaValidator())->validate("abc\n", $schema);
+        $this->addToAssertionCount(1);
+    }
+
     public function testItValidatesPatternRed(): void
     {
         $spec = <<<SPEC

@@ -37,7 +37,8 @@ class Pattern extends BaseKeyword
             throw InvalidSchema::becauseDefensiveSchemaValidationFailed($e);
         }
 
-        $pattern = sprintf('#%s#u', str_replace('#', '\#', $pattern));
+        // "D" makes "$" match only at the very end of the string, as it does in ECMA-262
+        $pattern = sprintf('#%s#uD', str_replace('#', '\#', $pattern));
 
         if (! preg_match($pattern, $data)) {
             throw KeywordMismatch::fromKeyword('pattern', $data, sprintf('Data does not match pattern \'%s\'', $pattern));
